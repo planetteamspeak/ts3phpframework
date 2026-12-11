@@ -60,6 +60,31 @@ class TCPTest extends TestCase
         $this->assertFalse($transport->isConnected());
     }
 
+    public function testReadLineThrowsWhenNonBlockingReadReturnsAnEmptyChunk(): void
+    {
+        $transport = new class (['host' => 'test', 'port' => 12345, 'blocking' => 0]) extends TCP {
+            public function setStreamForTest(): void
+            {
+                $this->stream = fopen('php://temp', 'r+');
+            }
+
+            protected function waitForReadyRead(int $time = 0): void
+            {
+            }
+
+            protected function readLineChunk(): string|false
+            {
+                return '';
+            }
+        };
+
+        $transport->setStreamForTest();
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage("connection to server 'test:12345' lost");
+        $transport->readLine();
+    }
+
     /**
      * @throws TransportException
      */
