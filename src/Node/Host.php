@@ -1257,6 +1257,16 @@ class Host extends Node
     }
 
     /**
+     * Returns true if the connected server is a VoySpeak server.
+     *
+     * @return boolean
+     */
+    public function isVoySpeak(): bool
+    {
+        return $this->getAdapter()->isVoySpeak();
+    }
+
+    /**
      * Returns a unique identifier for the node which can be used as an HTML property.
      *
      * @return string

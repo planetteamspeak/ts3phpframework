@@ -99,6 +99,12 @@ class ServerQueryTest extends TestCase
         ]);
 
         $this->assertTrue($serverQuery->getTransport()->isConnected());
+        $this->assertFalse($serverQuery->isVoySpeak());
+    }
+
+    public function testTeamSpeakIsNotDetectedAsVoySpeak(): void
+    {
+        $this->assertFalse($this->createMockServerQuery()->isVoySpeak());
     }
 
     public function testAcceptsVoySpeakProtocolGreeting(): void
@@ -110,5 +116,6 @@ class ServerQueryTest extends TestCase
         ]);
 
         $this->assertTrue($serverQuery->getTransport()->isConnected());
+        $this->assertTrue($serverQuery->isVoySpeak());
     }
 }

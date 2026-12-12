@@ -146,11 +146,13 @@ class Server extends Node
         $cid = $this->execute("channelcreate", $properties)->toList();
         $this->channelListReset();
 
-        if (!isset($cid["cid"])) {
-            return $this->channelFindCreated($properties);
+        // VoySpeak does not return the ID of the new channel
+        if (!isset($cid["cid"]) && $this->getParent()->isVoySpeak()) {
+            $cid["cid"] = $this->channelFindCreated($properties);
         }
 
-        if (!isset($properties["channel_flag_permanent"]) && !isset($properties["channel_flag_semi_permanent"])) {
+        // VoySpeak does not move a query client into the temporary channel it created
+        if (!isset($properties["channel_flag_permanent"]) && !isset($properties["channel_flag_semi_permanent"]) && !$this->getParent()->isVoySpeak()) {
             $this->getParent()->whoamiSet("client_channel_id", $cid["cid"]);
         }
 
@@ -158,7 +160,8 @@ class Server extends Node
     }
 
     /**
-     * Returns the ID of a channel which has just been created, since VoySpeak does not return the ID of a new channel.
+     * Returns the ID of a channel which has just been created on a VoySpeak server, since VoySpeak does not return
+     * the ID of a new channel. The name of a channel is unique below its parent channel.
      *
      * @param array $properties
      * @return integer
@@ -175,13 +178,11 @@ class Server extends Node
             }
         }
 
-        if (!count($cids)) {
-            throw new ServerQueryException("invalid channelID", 0x300);
+        if (count($cids) !== 1) {
+            throw new ServerQueryException("unable to determine the ID of the new channel", 0x300);
         }
 
-        $this->getParent()->whoamiReset();
-
-        return max($cids);
+        return $cids[0];
     }
 
     /**
@@ -710,7 +711,11 @@ class Server extends Node
      */
     public function clientCountDb(): int
     {
-        return $this->execute("clientdblist -count", ["duration" => 1])->toArray()[0]["count"];
+        if ($this->getParent()->isVoySpeak()) {
+            return $this->execute("clientdblist -count", ["duration" => 1])->toArray()[0]["count"];
+        }
+
+        return current($this->execute("clientdblist -count", ["duration" => 1])->toList("count"));
     }
 
     /**
@@ -2018,7 +2023,7 @@ class Server extends Node
         $detail = $this->request("serversnapshotdeploy -mapping " . $data)->toList();
 
         // a single row is returned as a flat list (VoySpeak does not send the mapping)
-        if (isset($detail["sid"])) {
+        if (isset($detail["sid"]) && $this->getParent()->isVoySpeak()) {
             $detail = [$detail];
         }
 
@@ -2058,6 +2063,7 @@ class Server extends Node
     /**
      * Unregisters all events previously registered with servernotifyregister so you will no
      * longer receive notification messages. The optional parameters are supported by VoySpeak servers only.
+     * Since VoySpeak requires an event, all events are unregistered explicitly on VoySpeak servers.
      *
      * @param string|null $event
      * @param string|null $specifier
@@ -2067,22 +2073,17 @@ class Server extends Node
      */
     public function notifyUnregister(?string $event = null, ?string $specifier = null): void
     {
-        if ($event !== null) {
-            $this->execute("servernotifyunregister", ["event" => $event, "specifier" => $specifier]);
+        if ($event === null && $this->getParent()->isVoySpeak()) {
+            $event = "all";
+            $specifier ??= "all";
+        }
+
+        if ($event === null) {
+            $this->request("servernotifyunregister");
             return;
         }
 
-        try {
-            $this->request("servernotifyunregister");
-        } catch (ServerQueryException $e) {
-            /* ERROR_parameter_not_found */
-            if ($e->getCode() != 0x603) {
-                throw $e;
-            }
-
-            // VoySpeak requires an event
-            $this->execute("servernotifyunregister", ["event" => "all", "specifier" => "all"]);
-        }
+        $this->execute("servernotifyunregister", ["event" => $event, "specifier" => $specifier]);
     }
 
     /**
@@ -2318,9 +2319,13 @@ class Server extends Node
      */
     public function banCount(): int
     {
-        $bans = $this->execute("banlist -count", ["duration" => 1])->toArray();
+        if (!$this->getParent()->isVoySpeak()) {
+            return current($this->execute("banlist -count", ["duration" => 1])->toList("count"));
+        }
 
         // VoySpeak always returns the whole list without a counter
+        $bans = $this->execute("banlist -count", ["duration" => 1])->toArray();
+
         return $bans[0]["count"] ?? count($bans);
     }
 
@@ -2352,30 +2357,49 @@ class Server extends Node
         $rules["time"] = $timeseconds;
         $rules["banreason"] = $reason;
 
+        if (!$this->getParent()->isVoySpeak()) {
+            $banid = $this->execute("banadd", $rules)->toList();
+
+            return $banid["banid"];
+        }
+
+        // VoySpeak does not return the ID of the new ban, so it is determined by comparing the ban list
+        $existing = array_keys($this->banListAll());
+
         $banid = $this->execute("banadd", $rules)->toList();
 
         if (isset($banid["banid"])) {
             return $banid["banid"];
         }
 
-        // VoySpeak does not return the ID of the new ban
-        $banids = [];
+        $banids = array_values(array_diff(array_keys($this->banListAll()), $existing));
 
-        foreach ($this->banList() as $id => $ban) {
-            foreach (["ip", "name", "uid"] as $rule) {
-                if ((string)($ban[$rule] ?? "") !== (string)($rules[$rule] ?? "")) {
-                    continue 2;
-                }
+        if (count($banids) !== 1) {
+            throw new ServerQueryException("unable to determine the ID of the new ban", 0x501);
+        }
+
+        return $banids[0];
+    }
+
+    /**
+     * Returns all ban rules of the virtual server or an empty array if there are none.
+     *
+     * @return array
+     * @throws AdapterException
+     * @throws ServerQueryException
+     */
+    protected function banListAll(): array
+    {
+        try {
+            return $this->banList();
+        } catch (ServerQueryException $e) {
+            /* ERROR_database_empty_result */
+            if ($e->getCode() != 0x501) {
+                throw $e;
             }
 
-            $banids[] = $id;
+            return [];
         }
-
-        if (!count($banids)) {
-            throw new ServerQueryException("database empty result set", 0x501);
-        }
-
-        return max($banids);
     }
 
     /**
@@ -2543,6 +2567,11 @@ class Server extends Node
      */
     public function connectionInfo(): array
     {
+        if (!$this->getParent()->isVoySpeak()) {
+            return $this->request("serverrequestconnectioninfo")->toList();
+        }
+
+        // VoySpeak sends the connection info as notification
         return $this->fetchNotifyData($this->request("serverrequestconnectioninfo"), "serverconnectioninfo");
     }
 

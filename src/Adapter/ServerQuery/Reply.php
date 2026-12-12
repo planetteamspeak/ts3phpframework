@@ -50,7 +50,7 @@ class Reply
      *
      * @var array
      */
-    protected array $errs = [];
+    protected array $errorRows = [];
 
     /**
      * Sotres an array of events that occured before or during this reply.
@@ -260,13 +260,14 @@ class Reply
     }
 
     /**
-     * Returns the error properties of each row. VoySpeak reports an individual result for each row of a bulked command.
+     * Returns the error properties of each row. VoySpeak reports an individual result for each row of a bulked
+     * command, other servers report a single result, which is returned as the only row.
      *
      * @return array
      */
     public function getErrors(): array
     {
-        return $this->errs;
+        return $this->errorRows;
     }
 
     /**
@@ -280,23 +281,18 @@ class Reply
      */
     protected function fetchError(StringHelper $err): void
     {
-        $bulks = substr($err->toString(), strlen(TeamSpeak3::ERROR . TeamSpeak3::SEPARATOR_CELL));
-
-        foreach (explode(TeamSpeak3::SEPARATOR_LIST, $bulks) as $row => $bulk) {
-            $this->errs[$row] = [];
-
-            $cells = (new StringHelper($bulk))->section(TeamSpeak3::SEPARATOR_CELL, 0, 2);
+        if ($this->con?->isVoySpeak()) {
+            $this->fetchBulkedErrors($err);
+        } else {
+            $cells = $err->section(TeamSpeak3::SEPARATOR_CELL, 1, 3);
 
             foreach ($cells->split(TeamSpeak3::SEPARATOR_CELL) as $pair) {
                 list($ident, $value) = $pair->split(TeamSpeak3::SEPARATOR_PAIR);
 
-                $this->errs[$row][$ident->toString()] = $value->isInt() ? $value->toInt() : $value->unescape();
+                $this->err[$ident->toString()] = $value->isInt() ? $value->toInt() : $value->unescape();
             }
 
-            // use the first row which has failed, if there's any
-            if ($row === 0 || (($this->err["id"] ?? 0x00) == 0x00 && ($this->errs[$row]["id"] ?? 0x00) != 0x00)) {
-                $this->err = $this->errs[$row];
-            }
+            $this->errorRows = [$this->err];
         }
 
         Signal::getInstance()->emit("notifyError", $this);
@@ -315,6 +311,34 @@ class Reply
             }
 
             throw new ServerQueryException($this->getErrorProperty("msg") . $suffix, $this->getErrorProperty("id"), $this->getErrorProperty("return_code"));
+        }
+    }
+
+    /**
+     * Parses the error line of a VoySpeak server, which contains an individual result for each row of a bulked
+     * command (e.g. "error id=0 msg=ok|id=768 msg=invalid\schannelID"). The first failed row is used as error.
+     *
+     * @param StringHelper $err
+     * @return void
+     */
+    protected function fetchBulkedErrors(StringHelper $err): void
+    {
+        $bulks = substr($err->toString(), strlen(TeamSpeak3::ERROR . TeamSpeak3::SEPARATOR_CELL));
+
+        foreach (explode(TeamSpeak3::SEPARATOR_LIST, $bulks) as $row => $bulk) {
+            $this->errorRows[$row] = [];
+
+            $cells = (new StringHelper($bulk))->section(TeamSpeak3::SEPARATOR_CELL, 0, 2);
+
+            foreach ($cells->split(TeamSpeak3::SEPARATOR_CELL) as $pair) {
+                list($ident, $value) = $pair->split(TeamSpeak3::SEPARATOR_PAIR);
+
+                $this->errorRows[$row][$ident->toString()] = $value->isInt() ? $value->toInt() : $value->unescape();
+            }
+
+            if ($row === 0 || (($this->err["id"] ?? 0x00) == 0x00 && ($this->errorRows[$row]["id"] ?? 0x00) != 0x00)) {
+                $this->err = $this->errorRows[$row];
+            }
         }
     }
 

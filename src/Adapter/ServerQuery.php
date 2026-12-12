@@ -50,6 +50,13 @@ class ServerQuery extends Adapter
     protected array $block = ["help"];
 
     /**
+     * Indicates whether the server identified itself as VoySpeak server in its protocol greeting.
+     *
+     * @var boolean
+     */
+    protected bool $voySpeak = false;
+
+    /**
      * Connects the Transport object and performs initial actions on the remote
      * server.
      *
@@ -82,6 +89,18 @@ class ServerQuery extends Adapter
         if (!$greeting->startsWith(TeamSpeak3::TS3_PROTO_IDENT) && !$greeting->startsWith(TeamSpeak3::TEA_PROTO_IDENT) && !$greeting->startsWith(TeamSpeak3::GREENTEA_PROTO_IDENT) && !$greeting->startsWith(TeamSpeak3::VOY_PROTO_IDENT) && !(defined("CUSTOM_PROTO_IDENT") && $greeting->startsWith(CUSTOM_PROTO_IDENT))) {
             throw new AdapterException("invalid reply from the server (" . $greeting . ")");
         }
+
+        $this->voySpeak = $greeting->startsWith(TeamSpeak3::VOY_PROTO_IDENT);
+    }
+
+    /**
+     * Returns true if the server identified itself as VoySpeak server in its protocol greeting.
+     *
+     * @return boolean
+     */
+    public function isVoySpeak(): bool
+    {
+        return $this->voySpeak;
     }
 
     /**

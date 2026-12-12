@@ -100,14 +100,14 @@ class VoySpeakTest extends TestCase
     public function testBulkedErrorsAreThrown(): void
     {
         $error = new StringHelper('error id=0 msg=ok|id=4864 msg=Invalid\sgroup\sid|id=0 msg=ok');
-        $reply = new Reply([$error], 'tokenadd', null, false);
+        $reply = new Reply([$error], 'tokenadd', $this->host, false);
 
         $this->assertSame(0x1300, $reply->getErrorProperty('id'));
         $this->assertSame([0, 0x1300, 0], array_column($reply->getErrors(), 'id'));
 
         $this->expectException(ServerQueryException::class);
         $this->expectExceptionMessage('Invalid group id');
-        new Reply([$error], 'tokenadd');
+        new Reply([$error], 'tokenadd', $this->host);
     }
 
     public function testPasswordVerification(): void
@@ -130,21 +130,78 @@ class VoySpeakTest extends TestCase
         $this->server->notifyRegister('music', 0, 'player');
         $this->assertSame('servernotifyregister event=music id=0 specifier=player', $this->query->last());
 
-        $this->query->errors['servernotifyunregister'] = 'error id=1539 msg=parameter\snot\sfound';
         $this->server->notifyUnregister();
         $this->assertSame('servernotifyunregister event=all specifier=all', $this->query->last());
+        $this->server->notifyUnregister('music');
+        $this->assertSame('servernotifyunregister event=music', $this->query->last());
     }
 
-    public function testMissingIdsAreResolved(): void
+    public function testChannelIdIsResolvedByNameAndParent(): void
     {
-        $this->query->replies['banlist -count'] = 'banid=1 ip=1.2.3.4 name uid|banid=2 ip=1.2.3.4 name uid|banid=3 ip=5.6.7.8 name uid';
-        $this->query->replies['banlist -count duration=1'] = $this->query->replies['banlist -count'];
         $this->query->replies['channellist -topic -flags -voice -limits -icon'] = 'cid=1 pid=0 channel_name=A|cid=9 pid=0 channel_name=New|cid=4 pid=1 channel_name=New';
 
-        $this->assertSame(2, $this->server->banCreate(['ip' => '1.2.3.4']));
+        $this->assertSame(9, $this->server->channelCreate(['channel_name' => 'New', 'channel_flag_permanent' => 1]));
+        $this->assertSame(4, $this->server->channelCreate(['channel_name' => 'New', 'cpid' => 1, 'channel_flag_permanent' => 1]));
+    }
+
+    public function testTemporaryChannelKeepsTheCurrentChannel(): void
+    {
+        $this->query->replies['channellist -topic -flags -voice -limits -icon'] = 'cid=1 pid=0 channel_name=A|cid=9 pid=0 channel_name=Temp';
+
+        // VoySpeak does not move the query client into its temporary channel
+        $this->assertSame(9, $this->server->channelCreate(['channel_name' => 'Temp']));
+        $this->assertSame(1, $this->host->whoamiGet('client_channel_id'));
+    }
+
+    public function testChannelIdFailsIfTheChannelIsNotFound(): void
+    {
+        $this->query->replies['channellist -topic -flags -voice -limits -icon'] = 'cid=1 pid=0 channel_name=A';
+
+        $this->expectException(ServerQueryException::class);
+        $this->expectExceptionMessage('unable to determine the ID of the new channel');
+        $this->server->channelCreate(['channel_name' => 'New', 'channel_flag_permanent' => 1]);
+    }
+
+    public function testBanIdIsResolvedByComparingTheBanList(): void
+    {
+        // the same rule exists already
+        $this->query->replies['banlist -count'] = [
+            'banid=1 ip=1.2.3.4 name uid',
+            'banid=1 ip=1.2.3.4 name uid|banid=2 ip=1.2.3.4 name uid',
+        ];
+
+        $this->assertSame(2, $this->server->banCreate(['ip' => '1.2.3.4'], 60, 'spam'));
+        $this->assertContains('banadd ip=1.2.3.4 time=60 banreason=spam', $this->query->commands);
+    }
+
+    public function testBanIdIsResolvedForRulesWithoutIp(): void
+    {
+        $this->query->replies['banlist -count'] = [
+            '',
+            'banid=5 ip name uid=abc',
+        ];
+        $this->query->errors['banlist -count'] = ['error id=1281 msg=database\sempty\sresult\sset', 'error id=0 msg=ok'];
+
+        $this->assertSame(5, $this->server->banCreate(['uid' => 'abc']));
+    }
+
+    public function testBanIdFailsIfTheResultIsAmbiguous(): void
+    {
+        $this->query->replies['banlist -count'] = [
+            'banid=1 ip=1.2.3.4 name uid',
+            'banid=1 ip=1.2.3.4 name uid|banid=2 ip=1.2.3.4 name uid|banid=3 ip=5.6.7.8 name uid',
+        ];
+
+        $this->expectException(ServerQueryException::class);
+        $this->expectExceptionMessage('unable to determine the ID of the new ban');
+        $this->server->banCreate(['ip' => '1.2.3.4']);
+    }
+
+    public function testBanCountWithoutCounter(): void
+    {
+        $this->query->replies['banlist -count duration=1'] = 'banid=1 ip=1.2.3.4 name uid|banid=2 ip=1.2.3.4 name uid|banid=3 ip=5.6.7.8 name uid';
+
         $this->assertSame(3, $this->server->banCount());
-        $this->assertSame(9, $this->server->channelCreate(['channel_name' => 'New']));
-        $this->assertSame(4, $this->server->channelCreate(['channel_name' => 'New', 'cpid' => 1]));
     }
 
     public function testSnapshotDeployWithoutMapping(): void
@@ -169,6 +226,74 @@ class VoySpeakTest extends TestCase
         $this->server->logQuery(5, null, null, ['server', 'client']);
         $this->assertSame('logquery limit=5 groups=server,client', $this->query->last());
     }
+
+    /**
+     * Creates a server on a connection which did not greet as VoySpeak (TeamSpeak, TeaSpeak or GreenTeaSpeak).
+     */
+    private function otherServer(): array
+    {
+        $query = new VoySpeakFixtureQuery(false);
+        $host = new Host($query);
+
+        return [$query, $host, new Server($host, ['virtualserver_id' => 1])];
+    }
+
+    public function testOtherServersParseErrorsAsBefore(): void
+    {
+        [, $host] = $this->otherServer();
+
+        $reply = new Reply([new StringHelper('error id=0 msg=ok|id=4864 msg=Invalid\sgroup\sid')], 'tokenadd', $host);
+        $this->assertSame(0, $reply->getErrorProperty('id'));
+        $this->assertCount(1, $reply->getErrors());
+
+        $this->expectException(ServerQueryException::class);
+        $this->expectExceptionMessage('invalid parameter (details)');
+        $this->expectExceptionCode(0x602);
+        new Reply([new StringHelper('error id=1538 msg=invalid\sparameter extra_msg=details')], 'tokenadd', $host);
+    }
+
+    public function testOtherServersUseTheReturnedIds(): void
+    {
+        [$query, $host, $server] = $this->otherServer();
+        $query->replies['channelcreate channel_name=Temp'] = 'cid=12';
+        $query->replies['banadd ip=1.2.3.4'] = 'banid=7';
+
+        $this->assertSame(12, $server->channelCreate(['channel_name' => 'Temp']));
+        $this->assertSame(12, $host->whoamiGet('client_channel_id'));
+        $this->assertSame(7, $server->banCreate(['ip' => '1.2.3.4']));
+        $this->assertSame(['channelcreate channel_name=Temp', 'banadd ip=1.2.3.4'], $query->commands);
+    }
+
+    public function testOtherServersUseTheCounters(): void
+    {
+        [$query, , $server] = $this->otherServer();
+        $query->replies['banlist -count duration=1'] = 'count=42 banid=1 ip=1.2.3.4';
+        $query->replies['clientdblist -count duration=1'] = 'count=17 cldbid=1';
+        $query->replies['serverrequestconnectioninfo'] = 'connection_ping=12';
+
+        $this->assertSame(42, $server->banCount());
+        $this->assertSame(17, $server->clientCountDb());
+        $this->assertSame(['connection_ping' => 12], $server->connectionInfo());
+    }
+
+    public function testOtherServersUnregisterWithoutEvent(): void
+    {
+        [$query, , $server] = $this->otherServer();
+
+        $server->notifyUnregister();
+        $this->assertSame('servernotifyunregister', $query->last());
+
+        // errors are not answered with a VoySpeak specific retry
+        $query->errors['servernotifyunregister'] = 'error id=1539 msg=parameter\snot\sfound';
+        $this->expectException(ServerQueryException::class);
+        $this->expectExceptionCode(0x603);
+
+        try {
+            $server->notifyUnregister();
+        } finally {
+            $this->assertSame(['servernotifyunregister', 'servernotifyunregister'], $query->commands);
+        }
+    }
 }
 
 class VoySpeakFixtureQuery extends ServerQuery
@@ -179,10 +304,11 @@ class VoySpeakFixtureQuery extends ServerQuery
 
     public array $errors = [];
 
-    private array $commands = [];
+    public array $commands = [];
 
-    public function __construct()
+    public function __construct(bool $voySpeak = true)
     {
+        $this->voySpeak = $voySpeak;
     }
 
     public function __destruct()
@@ -200,8 +326,12 @@ class VoySpeakFixtureQuery extends ServerQuery
             $this->commands[] = $cmd;
         }
 
-        $lines = isset($this->replies[$cmd]) ? explode("\n", $this->replies[$cmd]) : [];
-        $lines[] = $this->errors[$cmd] ?? 'error id=0 msg=ok';
+        // an array contains the replies of consecutive requests
+        $reply = is_array($this->replies[$cmd] ?? null) ? array_shift($this->replies[$cmd]) : $this->replies[$cmd] ?? null;
+        $error = is_array($this->errors[$cmd] ?? null) ? array_shift($this->errors[$cmd]) : $this->errors[$cmd] ?? null;
+
+        $lines = $reply !== null && $reply !== '' ? explode("\n", $reply) : [];
+        $lines[] = $error ?? 'error id=0 msg=ok';
 
         return new Reply(array_map(fn (string $line) => new StringHelper($line), $lines), $cmd, $this->getHost(), $throw);
     }
