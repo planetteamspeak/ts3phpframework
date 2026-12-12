@@ -96,7 +96,7 @@ class Html implements ViewerInterface
      * @param string|null $pattern
      * @return void
      */
-    public function __construct(string $iconpath = "images/viewer/", string $flagpath = null, string $ftclient = null, string $pattern = null)
+    public function __construct(string $iconpath = "images/viewer/", ?string $flagpath = null, ?string $ftclient = null, ?string $pattern = null)
     {
         $this->iconpath = $iconpath;
         $this->flagpath = $flagpath;
@@ -599,7 +599,7 @@ class Html implements ViewerInterface
      * @param boolean $flagpath
      * @return string
      */
-    protected function getImage(string $name, string $text = "", string $class = null, bool $iconpath = true, bool $flagpath = false): string
+    protected function getImage(string $name, string $text = "", ?string $class = null, bool $iconpath = true, bool $flagpath = false): string
     {
         $src = "";
 

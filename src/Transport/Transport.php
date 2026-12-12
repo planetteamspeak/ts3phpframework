@@ -4,6 +4,7 @@ namespace PlanetTeamSpeak\TeamSpeak3Framework\Transport;
 
 use PlanetTeamSpeak\TeamSpeak3Framework\Adapter\Adapter;
 use PlanetTeamSpeak\TeamSpeak3Framework\Exception\TransportException;
+use PlanetTeamSpeak\TeamSpeak3Framework\Helper\SerializeHelper;
 use PlanetTeamSpeak\TeamSpeak3Framework\Helper\Signal;
 use PlanetTeamSpeak\TeamSpeak3Framework\Helper\StringHelper;
 
@@ -77,23 +78,28 @@ abstract class Transport
     }
 
     /**
-     * Commit pending data.
+     * Returns the data to serialize.
      *
      * @return array
      */
-    public function __sleep()
+    public function __serialize(): array
     {
-        return ["config"];
+        return ["config" => $this->config];
     }
 
     /**
-     * Reconnects to the remote server.
+     * Restores the serialized data and reconnects to the remote server.
      *
+     * @param array $data
      * @return void
      * @throws TransportException
      */
-    public function __wakeup()
+    public function __unserialize(array $data): void
     {
+        $data = SerializeHelper::normalize($data);
+
+        $this->config = $data["config"] ?? [];
+
         $this->connect();
     }
 
@@ -160,7 +166,7 @@ abstract class Transport
      * @param mixed|null $default
      * @return mixed
      */
-    public function getConfig(string $key = null, mixed $default = null): mixed
+    public function getConfig(?string $key = null, mixed $default = null): mixed
     {
         if ($key !== null) {
             return array_key_exists($key, $this->config) ? $this->config[$key] : $default;

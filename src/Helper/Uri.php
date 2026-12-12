@@ -197,7 +197,7 @@ class Uri
      * @return boolean
      * @throws HelperException
      */
-    public function checkUser(string $username = null): bool
+    public function checkUser(?string $username = null): bool
     {
         if ($username === null) {
             $username = $this->user->toString();
@@ -292,7 +292,7 @@ class Uri
      * @param string|null $host
      * @return boolean
      */
-    public function checkHost(string $host = null): bool
+    public function checkHost(?string $host = null): bool
     {
         if ($host === null) {
             $host = $this->host;
@@ -386,7 +386,7 @@ class Uri
      * @return boolean
      * @throws HelperException
      */
-    public function checkPath(string $path = null): bool
+    public function checkPath(?string $path = null): bool
     {
         if ($path === null) {
             $path = $this->path->toString();
@@ -434,7 +434,7 @@ class Uri
      * @return boolean
      * @throws HelperException
      */
-    public function checkQuery(string $query = null): bool
+    public function checkQuery(?string $query = null): bool
     {
         if ($query === null) {
             $query = $this->query;
@@ -535,7 +535,7 @@ class Uri
      * @return boolean
      * @throws HelperException
      */
-    public function checkFragment(string $fragment = null): bool
+    public function checkFragment(?string $fragment = null): bool
     {
         if ($fragment === null) {
             $fragment = $this->fragment;

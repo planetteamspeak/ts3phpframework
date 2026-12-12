@@ -182,7 +182,7 @@ class StringHelper implements ArrayAccess, Iterator, Countable, JsonSerializable
      * @param integer|null $length
      * @return self
      */
-    public function substr(int $start, int $length = null): StringHelper
+    public function substr(int $start, ?int $length = null): StringHelper
     {
         $string = ($length !== null) ? substr($this->string, $start, $length) : substr($this->string, $start);
 
