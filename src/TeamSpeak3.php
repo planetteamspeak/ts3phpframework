@@ -533,7 +533,7 @@ class TeamSpeak3
      */
     public static function init(): void
     {
-        if (version_compare(phpversion(), "5.2.1") == -1) {
+        if (PHP_VERSION_ID < 80300) {
             throw new Exception("this particular software cannot be used with the installed version of PHP");
         }
 
