@@ -19,6 +19,7 @@ jobs:
           '8.3',
           '8.4',
           '8.5',
+          '8.6',
         ]
     name: PHP ${{ matrix.php_versions }}
     runs-on: ubuntu-latest
