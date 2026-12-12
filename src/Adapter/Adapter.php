@@ -5,6 +5,7 @@ namespace PlanetTeamSpeak\TeamSpeak3Framework\Adapter;
 use PlanetTeamSpeak\TeamSpeak3Framework\Exception\AdapterException;
 use PlanetTeamSpeak\TeamSpeak3Framework\Helper\Profiler;
 use PlanetTeamSpeak\TeamSpeak3Framework\Helper\Profiler\Timer;
+use PlanetTeamSpeak\TeamSpeak3Framework\Helper\SerializeHelper;
 use PlanetTeamSpeak\TeamSpeak3Framework\Transport\TCP;
 use PlanetTeamSpeak\TeamSpeak3Framework\Transport\Transport;
 
@@ -60,23 +61,28 @@ abstract class Adapter
     abstract protected function syn(): void;
 
     /**
-     * Commit pending data.
+     * Returns the data to serialize.
      *
      * @return array
      */
-    public function __sleep()
+    public function __serialize(): array
     {
-        return ["options"];
+        return ["options" => $this->options];
     }
 
     /**
-     * Reconnects to the remote server.
+     * Restores the serialized data and reconnects to the remote server.
      *
+     * @param array $data
      * @return void
      * @throws AdapterException
      */
-    public function __wakeup()
+    public function __unserialize(array $data): void
     {
+        $data = SerializeHelper::normalize($data);
+
+        $this->options = $data["options"] ?? null;
+
         $this->syn();
     }
 

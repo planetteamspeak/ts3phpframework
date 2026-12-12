@@ -1288,12 +1288,16 @@ class Host extends Node
      * Re-authenticates with the TeamSpeak 3 Server instance using given ServerQuery login
      * credentials and re-selects a previously selected virtual server.
      *
+     * @param array $data
+     * @return void
      * @throws AdapterException
      * @throws HelperException
      * @throws ServerQueryException
      */
-    public function __wakeup()
+    public function __unserialize(array $data): void
     {
+        parent::__unserialize($data);
+
         $username = $this->getStorage("_login_user");
         $password = $this->getStorage("_login_pass");
 

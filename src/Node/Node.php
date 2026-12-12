@@ -10,6 +10,7 @@ use PlanetTeamSpeak\TeamSpeak3Framework\Exception\AdapterException;
 use PlanetTeamSpeak\TeamSpeak3Framework\Exception\NodeException;
 use PlanetTeamSpeak\TeamSpeak3Framework\Exception\ServerQueryException;
 use PlanetTeamSpeak\TeamSpeak3Framework\Helper\Convert;
+use PlanetTeamSpeak\TeamSpeak3Framework\Helper\SerializeHelper;
 use PlanetTeamSpeak\TeamSpeak3Framework\Helper\StringHelper;
 use PlanetTeamSpeak\TeamSpeak3Framework\Viewer\ViewerInterface;
 use RecursiveIterator;
@@ -403,13 +404,28 @@ abstract class Node implements RecursiveIterator, ArrayAccess, Countable
     }
 
     /**
-     * Commit pending data.
+     * Returns the data to serialize.
      *
      * @return array
      */
-    public function __sleep()
+    public function __serialize(): array
     {
-        return ["parent", "storage", "nodeId"];
+        return ["parent" => $this->parent, "storage" => $this->storage, "nodeId" => $this->nodeId];
+    }
+
+    /**
+     * Restores the serialized data.
+     *
+     * @param array $data
+     * @return void
+     */
+    public function __unserialize(array $data): void
+    {
+        $data = SerializeHelper::normalize($data);
+
+        $this->parent = $data["parent"] ?? null;
+        $this->storage = $data["storage"] ?? [];
+        $this->nodeId = $data["nodeId"] ?? 0x00;
     }
 
     /**
