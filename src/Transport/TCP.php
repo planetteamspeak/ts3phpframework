@@ -167,8 +167,11 @@ class TCP extends Transport
 
             Signal::getInstance()->emit(strtolower($this->getAdapterType()) . "DataRead", $data);
 
-            if ($data === false) {
-                if (feof($this->stream)) {
+            if ($data === false || $data === '') {
+                // A non-blocking socket can report EOF as an empty read
+                // without making feof() true immediately. Treat both forms
+                // as a closed connection so readLine() cannot spin forever.
+                if ($data === '' || feof($this->stream)) {
                     $this->disconnect();
                     throw new TransportException("connection to server '" . $this->config["host"] . ":" . $this->config["port"] . "' lost");
                 }

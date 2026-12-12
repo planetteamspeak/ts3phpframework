@@ -3,7 +3,7 @@
 [![PHPUnit](https://github.com/planetteamspeak/ts3phpframework/actions/workflows/phpunit.yml/badge.svg?branch=master)](https://github.com/planetteamspeak/ts3phpframework/actions/workflows/phpunit.yml?branch=master)
 [![Code-Style](https://github.com/planetteamspeak/ts3phpframework/actions/workflows/phpcsfixer.yml/badge.svg?branch=master)](https://github.com/planetteamspeak/ts3phpframework/actions/workflows/phpcsfixer.yml?branch=master)
 
-Initially released in January 2010, the TS3 PHP Framework is a powerful, open source, object-oriented framework implemented in PHP 5 and licensed under the GNU General Public License. It’s based on simplicity and a rigorously tested agile codebase. Extend the functionality of your servers with scripts or create powerful web applications to manage all features of your TeamSpeak 3 Server instances.
+Initially released in January 2010, the TS3 PHP Framework is a powerful, open source, object-oriented framework implemented in PHP and licensed under the MIT License. It’s based on simplicity and a rigorously tested agile codebase. Extend the functionality of your servers with scripts or create powerful web applications to manage all features of your TeamSpeak 3 Server instances.
 
 Tested. Thoroughly. Enterprise-ready and built with agile methods, the TS3 PHP Framework has been unit-tested from the start to ensure that all code remains stable and easy for you to extend, re-test with your extensions, and further maintain.
 
@@ -17,7 +17,7 @@ There are lots of arguments for the TS3 PHP Framework in comparison with other P
 
 Features of the TS3 PHP Framework include:
 
-* Fully object-oriented PHP and E_STRICT compliant components
+* Fully object-oriented PHP components
 * Access to all TeamSpeak 3 and 5 Server features via ServerQuery
 * Integrated full featured and customizable TSViewer interfaces
 * Full support for file transfers to up- and /or download custom icons and other stuff
@@ -31,7 +31,7 @@ Speed up new development and reduce maintenance costs by using this nifty piece 
 
 **Requirements**
 
-* PHP 8.1.x, 8.2.x or 8.3.x,
+* PHP 8.3 or higher,
 * TeamSpeak Server - v3.4.0 (build >= 1536564584) or higher.
 
 **Often used with...**
@@ -306,7 +306,7 @@ Use full docker stack to deploy TeamSpeak 3 with Maria DB:
 ```
 // If fresh Docker install, you might need to:
 docker swarm init
-// Deploy stack with latest TS3, PHP 7.x, Maria DB:
+// Deploy stack with latest TS3 and Maria DB:
 docker stack deploy -c docker-compose.yml teamspeak
 ```
 

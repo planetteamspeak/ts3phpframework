@@ -48,7 +48,7 @@ class Event implements ArrayAccess
      * @throws AdapterException
      * @throws ServerQueryException
      */
-    public function __construct(StringHelper $evt, Host $con = null)
+    public function __construct(StringHelper $evt, ?Host $con = null)
     {
         if (!$evt->startsWith(TeamSpeak3::EVENT)) {
             throw new AdapterException("invalid notification event format");

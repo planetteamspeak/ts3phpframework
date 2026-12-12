@@ -63,7 +63,7 @@ class ServerGroup extends Group
      * @param integer $type
      * @return integer
      */
-    public function copy(string $name = null, int $tsgid = 0, int $type = TeamSpeak3::GROUP_DBTYPE_REGULAR): int
+    public function copy(?string $name = null, int $tsgid = 0, int $type = TeamSpeak3::GROUP_DBTYPE_REGULAR): int
     {
         return $this->getParent()->serverGroupCopy($this->getId(), $name, $tsgid, $type);
     }
@@ -176,7 +176,7 @@ class ServerGroup extends Group
      * @param string|null $customset
      * @return string
      */
-    public function privilegeKeyCreate(string $description = null, string $customset = null): string
+    public function privilegeKeyCreate(?string $description = null, ?string $customset = null): string
     {
         return $this->getParent()
             ->privilegeKeyCreate($this->getId(), TeamSpeak3::TOKEN_SERVERGROUP, 0, $description, $customset);

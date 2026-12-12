@@ -60,6 +60,31 @@ class TCPTest extends TestCase
         $this->assertFalse($transport->isConnected());
     }
 
+    public function testReadLineThrowsWhenNonBlockingReadReturnsAnEmptyChunk(): void
+    {
+        $transport = new class (['host' => 'test', 'port' => 12345, 'blocking' => 0]) extends TCP {
+            public function setStreamForTest(): void
+            {
+                $this->stream = fopen('php://temp', 'r+');
+            }
+
+            protected function waitForReadyRead(int $time = 0): void
+            {
+            }
+
+            protected function readLineChunk(): string|false
+            {
+                return '';
+            }
+        };
+
+        $transport->setStreamForTest();
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage("connection to server 'test:12345' lost");
+        $transport->readLine();
+    }
+
     /**
      * @throws TransportException
      */
@@ -176,11 +201,7 @@ class TCPTest extends TestCase
             ['host' => $host, 'port' => 12345]
         );
         $this->expectException(TransportException::class);
-        if (PHP_VERSION_ID < 80100) {
-            $this->expectExceptionMessage("getaddrinfo failed");
-        } else {
-            $this->expectExceptionMessage("getaddrinfo for $host failed");
-        }
+        $this->expectExceptionMessage("getaddrinfo for $host failed");
         $transport->connect();
     }
 
@@ -271,11 +292,7 @@ class TCPTest extends TestCase
             ['host' => $host, 'port' => 12345]
         );
         $this->expectException(TransportException::class);
-        if (PHP_VERSION_ID < 80100) {
-            $this->expectExceptionMessage("getaddrinfo failed");
-        } else {
-            $this->expectExceptionMessage("getaddrinfo for $host failed");
-        }
+        $this->expectExceptionMessage("getaddrinfo for $host failed");
         $transport->read();
     }
 
@@ -290,11 +307,7 @@ class TCPTest extends TestCase
             ['host' => $host, 'port' => 12345]
         );
         $this->expectException(TransportException::class);
-        if (PHP_VERSION_ID < 80100) {
-            $this->expectExceptionMessage("getaddrinfo failed");
-        } else {
-            $this->expectExceptionMessage("getaddrinfo for $host failed");
-        }
+        $this->expectExceptionMessage("getaddrinfo for $host failed");
         $transport->readLine();
     }
 
@@ -309,11 +322,7 @@ class TCPTest extends TestCase
             ['host' => $host, 'port' => 12345]
         );
         $this->expectException(TransportException::class);
-        if (PHP_VERSION_ID < 80100) {
-            $this->expectExceptionMessage("getaddrinfo failed");
-        } else {
-            $this->expectExceptionMessage("getaddrinfo for $host failed");
-        }
+        $this->expectExceptionMessage("getaddrinfo for $host failed");
         $transport->send('testsend');
     }
 
@@ -347,11 +356,7 @@ class TCPTest extends TestCase
             ['host' => $host, 'port' => 12345]
         );
         $this->expectException(TransportException::class);
-        if (PHP_VERSION_ID < 80100) {
-            $this->expectExceptionMessage("getaddrinfo failed");
-        } else {
-            $this->expectExceptionMessage("getaddrinfo for $host failed");
-        }
+        $this->expectExceptionMessage("getaddrinfo for $host failed");
         $transport->sendLine('test.sendLine');
     }
 

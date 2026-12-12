@@ -65,7 +65,7 @@ class ChannelGroup extends Group
      * @param integer $type
      * @return integer
      */
-    public function copy(string $name = null, int $tcgid = 0, int $type = TeamSpeak3::GROUP_DBTYPE_REGULAR): int
+    public function copy(?string $name = null, int $tcgid = 0, int $type = TeamSpeak3::GROUP_DBTYPE_REGULAR): int
     {
         return $this->getParent()->channelGroupCopy($this->getId(), $name, $tcgid, $type);
     }
@@ -134,7 +134,7 @@ class ChannelGroup extends Group
      * @param boolean $resolve
      * @return array
      */
-    public function clientList(int $cid = null, int $cldbid = null, bool $resolve = false): array
+    public function clientList(?int $cid = null, ?int $cldbid = null, bool $resolve = false): array
     {
         return $this->getParent()->channelGroupClientList($this->getId(), $cid, $cldbid, $resolve);
     }
@@ -157,7 +157,7 @@ class ChannelGroup extends Group
      * @param string|null $customset
      * @return StringHelper
      */
-    public function privilegeKeyCreate(int $cid, string $description = null, string $customset = null): StringHelper
+    public function privilegeKeyCreate(int $cid, ?string $description = null, ?string $customset = null): StringHelper
     {
         return $this->getParent()->privilegeKeyCreate($this->getId(), TeamSpeak3::TOKEN_CHANNELGROUP, $cid, $description, $customset);
     }
