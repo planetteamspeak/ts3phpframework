@@ -103,7 +103,7 @@ class Client extends Node
      * @param string|null $cpw
      * @return void
      */
-    public function move(int $cid, string $cpw = null): void
+    public function move(int $cid, ?string $cpw = null): void
     {
         $this->getParent()->clientMove($this->getId(), $cid, $cpw);
     }
@@ -115,7 +115,7 @@ class Client extends Node
      * @param string|null $reasonmsg
      * @return void
      */
-    public function kick(int $reasonid = TeamSpeak3::KICK_CHANNEL, string $reasonmsg = null): void
+    public function kick(int $reasonid = TeamSpeak3::KICK_CHANNEL, ?string $reasonmsg = null): void
     {
         $this->getParent()->clientKick($this->getId(), $reasonid, $reasonmsg);
     }
@@ -139,7 +139,7 @@ class Client extends Node
      * @param string|null $reason
      * @return array
      */
-    public function ban(int $timeseconds = null, string $reason = null): array
+    public function ban(?int $timeseconds = null, ?string $reason = null): array
     {
         return $this->getParent()->clientBan($this->getId(), $timeseconds, $reason);
     }

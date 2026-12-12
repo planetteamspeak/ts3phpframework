@@ -294,7 +294,7 @@ class Channel extends Node
      * @param string|null $tcpw
      * @return void
      */
-    public function fileRename(string $cpw = "", string $oldname = "/", string $newname = "/", int $tcid = null, string $tcpw = null): void
+    public function fileRename(string $cpw = "", string $oldname = "/", string $newname = "/", ?int $tcid = null, ?string $tcpw = null): void
     {
         $this->getParent()->channelFileRename($this->getId(), $cpw, $oldname, $newname, $tcid, $tcpw);
     }
@@ -423,7 +423,7 @@ class Channel extends Node
      * @throws AdapterException
      * @throws ServerQueryException
      */
-    public function message(string $msg, string $cpw = null): void
+    public function message(string $msg, ?string $cpw = null): void
     {
         if ($this->getId() != $this->getParent()->whoamiGet("client_channel_id")) {
             $this->getParent()->clientMove($this->getParent()->whoamiGet("client_id"), $this->getId(), $cpw);
@@ -450,7 +450,7 @@ class Channel extends Node
      * @param integer|null $order
      * @return void
      */
-    public function move(int $pid, int $order = null): void
+    public function move(int $pid, ?int $order = null): void
     {
         $this->getParent()->channelMove($this->getId(), $pid, $order);
     }
@@ -466,7 +466,7 @@ class Channel extends Node
      * @throws AdapterException
      * @throws ServerQueryException
      */
-    public function sendPluginCmd(string $plugin, string $data, string $cpw = null, bool $subscribed = false): void
+    public function sendPluginCmd(string $plugin, string $data, ?string $cpw = null, bool $subscribed = false): void
     {
         if ($this->getId() != $this->getParent()->whoamiGet("client_channel_id")) {
             $this->getParent()->clientMove($this->getParent()->whoamiGet("client_id"), $this->getId(), $cpw);
