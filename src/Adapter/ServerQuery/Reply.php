@@ -46,6 +46,13 @@ class Reply
     protected array $err = [];
 
     /**
+     * Stores an array containing the error info of each row for bulked commands.
+     *
+     * @var array
+     */
+    protected array $errorRows = [];
+
+    /**
      * Sotres an array of events that occured before or during this reply.
      *
      * @var array
@@ -253,6 +260,17 @@ class Reply
     }
 
     /**
+     * Returns the error properties of each row. VoySpeak reports an individual result for each row of a bulked
+     * command, other servers report a single result, which is returned as the only row.
+     *
+     * @return array
+     */
+    public function getErrors(): array
+    {
+        return $this->errorRows;
+    }
+
+    /**
      * Parses a ServerQuery error and throws a PlanetTeamSpeak\TeamSpeak3Framework\Exception\ServerQueryException object if
      * there's an error.
      *
@@ -263,12 +281,18 @@ class Reply
      */
     protected function fetchError(StringHelper $err): void
     {
-        $cells = $err->section(TeamSpeak3::SEPARATOR_CELL, 1, 3);
+        if ($this->con?->isVoySpeak()) {
+            $this->fetchBulkedErrors($err);
+        } else {
+            $cells = $err->section(TeamSpeak3::SEPARATOR_CELL, 1, 3);
 
-        foreach ($cells->split(TeamSpeak3::SEPARATOR_CELL) as $pair) {
-            list($ident, $value) = $pair->split(TeamSpeak3::SEPARATOR_PAIR);
+            foreach ($cells->split(TeamSpeak3::SEPARATOR_CELL) as $pair) {
+                list($ident, $value) = $pair->split(TeamSpeak3::SEPARATOR_PAIR);
 
-            $this->err[$ident->toString()] = $value->isInt() ? $value->toInt() : $value->unescape();
+                $this->err[$ident->toString()] = $value->isInt() ? $value->toInt() : $value->unescape();
+            }
+
+            $this->errorRows = [$this->err];
         }
 
         Signal::getInstance()->emit("notifyError", $this);
@@ -291,6 +315,34 @@ class Reply
     }
 
     /**
+     * Parses the error line of a VoySpeak server, which contains an individual result for each row of a bulked
+     * command (e.g. "error id=0 msg=ok|id=768 msg=invalid\schannelID"). The first failed row is used as error.
+     *
+     * @param StringHelper $err
+     * @return void
+     */
+    protected function fetchBulkedErrors(StringHelper $err): void
+    {
+        $bulks = substr($err->toString(), strlen(TeamSpeak3::ERROR . TeamSpeak3::SEPARATOR_CELL));
+
+        foreach (explode(TeamSpeak3::SEPARATOR_LIST, $bulks) as $row => $bulk) {
+            $this->errorRows[$row] = [];
+
+            $cells = (new StringHelper($bulk))->section(TeamSpeak3::SEPARATOR_CELL, 0, 2);
+
+            foreach ($cells->split(TeamSpeak3::SEPARATOR_CELL) as $pair) {
+                list($ident, $value) = $pair->split(TeamSpeak3::SEPARATOR_PAIR);
+
+                $this->errorRows[$row][$ident->toString()] = $value->isInt() ? $value->toInt() : $value->unescape();
+            }
+
+            if ($row === 0 || (($this->err["id"] ?? 0x00) == 0x00 && ($this->errorRows[$row]["id"] ?? 0x00) != 0x00)) {
+                $this->err = $this->errorRows[$row];
+            }
+        }
+    }
+
+    /**
      * Parses a ServerQuery reply and creates a PlanetTeamSpeak\TeamSpeak3Framework\Helper\StringHelper object.
      *
      * @param array $rpl
@@ -300,7 +352,7 @@ class Reply
     protected function fetchReply(array $rpl): void
     {
         foreach ($rpl as $key => $val) {
-            if ($val->startsWith(TeamSpeak3::TS3_MOTD_PREFIX) || $val->startsWith(TeamSpeak3::TEA_MOTD_PREFIX) || $val->startsWith(TeamSpeak3::GREENTEA_MOTD_PREFIX) || (defined("CUSTOM_MOTD_PREFIX") && $val->startsWith(CUSTOM_MOTD_PREFIX))) {
+            if ($val->startsWith(TeamSpeak3::TS3_MOTD_PREFIX) || $val->startsWith(TeamSpeak3::TEA_MOTD_PREFIX) || $val->startsWith(TeamSpeak3::GREENTEA_MOTD_PREFIX) || $val->startsWith(TeamSpeak3::VOY_MOTD_PREFIX) || (defined("CUSTOM_MOTD_PREFIX") && $val->startsWith(CUSTOM_MOTD_PREFIX))) {
                 unset($rpl[$key]);
             } elseif ($val->startsWith(TeamSpeak3::EVENT)) {
                 $this->evt[] = new Event($val, $this->con);

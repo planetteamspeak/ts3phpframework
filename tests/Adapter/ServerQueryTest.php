@@ -99,5 +99,23 @@ class ServerQueryTest extends TestCase
         ]);
 
         $this->assertTrue($serverQuery->getTransport()->isConnected());
+        $this->assertFalse($serverQuery->isVoySpeak());
+    }
+
+    public function testTeamSpeakIsNotDetectedAsVoySpeak(): void
+    {
+        $this->assertFalse($this->createMockServerQuery()->isVoySpeak());
+    }
+
+    public function testAcceptsVoySpeakProtocolGreeting(): void
+    {
+        $serverQuery = new MockServerQuery([
+            'host' => '0.0.0.0',
+            'port' => 9987,
+            'welcome' => 'VoySpeak',
+        ]);
+
+        $this->assertTrue($serverQuery->getTransport()->isConnected());
+        $this->assertTrue($serverQuery->isVoySpeak());
     }
 }
