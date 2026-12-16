@@ -168,10 +168,15 @@ class TCP extends Transport
             Signal::getInstance()->emit(strtolower($this->getAdapterType()) . "DataRead", $data);
 
             if ($data === false || $data === '') {
-                // A non-blocking socket can report EOF as an empty read
-                // without making feof() true immediately. Treat both forms
-                // as a closed connection so readLine() cannot spin forever.
-                if ($data === '' || feof($this->stream)) {
+                // A non-blocking socket can report EOF as an empty read or a
+                // false read without making feof() true immediately. Treat
+                // both forms as a closed raw TCP connection so readLine()
+                // cannot spin forever. Non-blocking SSH streams are the one
+                // supported exception: they can return false temporarily
+                // after a partial line has been received.
+                $temporary_non_blocking_ssh_read = !$this->config["blocking"] && !empty($this->config["ssh"]);
+
+                if ($data === '' || feof($this->stream) || !$temporary_non_blocking_ssh_read) {
                     $this->disconnect();
                     throw new TransportException("connection to server '" . $this->config["host"] . ":" . $this->config["port"] . "' lost");
                 }
