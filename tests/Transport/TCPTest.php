@@ -13,7 +13,7 @@ class TCPTest extends TestCase
 {
     public function testReadLineWaitsForRemainingNonBlockingChunk(): void
     {
-        $transport = new class (['host' => 'test', 'port' => 12345, 'blocking' => 0]) extends TCP {
+        $transport = new class (['host' => 'test', 'port' => 12345, 'blocking' => 0, 'ssh' => 1]) extends TCP {
             private array $chunks = ['cldbid=42 client_nickname=Some', false, "|body\\sname=Other\n"];
 
             public function setStreamForTest(): void
@@ -75,6 +75,31 @@ class TCPTest extends TestCase
             protected function readLineChunk(): string|false
             {
                 return '';
+            }
+        };
+
+        $transport->setStreamForTest();
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage("connection to server 'test:12345' lost");
+        $transport->readLine();
+    }
+
+    public function testReadLineThrowsWhenNonBlockingTcpReadFailsBeforeEofIsReported(): void
+    {
+        $transport = new class (['host' => 'test', 'port' => 12345, 'blocking' => 0]) extends TCP {
+            public function setStreamForTest(): void
+            {
+                $this->stream = fopen('php://temp', 'r+');
+            }
+
+            protected function waitForReadyRead(int $time = 0): void
+            {
+            }
+
+            protected function readLineChunk(): string|false
+            {
+                return false;
             }
         };
 
